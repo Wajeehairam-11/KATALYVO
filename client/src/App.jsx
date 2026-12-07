@@ -613,9 +613,20 @@ const filteredProducts = products
 </button>
 
           <div className="search-box">
-            <Search size={19} />
-            <input type="text" placeholder="Search anything..." />
-          </div>
+  <Search size={19} />
+  <input
+    type="text"
+    placeholder="Search anything..."
+    value={searchTerm}
+    onChange={(e) => setSearchTerm(e.target.value)}
+    onKeyDown={(e) => {
+      if (e.key === "Enter") {
+        setActivePage("Products");
+        setShowSidebar(false);
+      }
+    }}
+  />
+</div>
 
           <div className="topbar-right">
             <button
