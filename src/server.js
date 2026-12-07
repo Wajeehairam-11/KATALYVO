@@ -6,6 +6,8 @@ const productRoutes = require("./routes/productRoutes");
 const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 const app = express();
 const authRoutes = require("./routes/authRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const feedbackRoutes = require("./routes/feedbackRoutes");
 
 // Middleware to read JSON data
 app.use(express.json());
@@ -13,6 +15,8 @@ app.use(express.json());
 // Product Routes
 app.use("/api/products", productRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/feedback", feedbackRoutes);
 
 // Test Route
 app.get("/", (req, res) => {

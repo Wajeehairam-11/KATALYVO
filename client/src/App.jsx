@@ -8,9 +8,10 @@ import {
   Package,
   ShoppingCart,
   Boxes,
-  BarChart3,
+   BarChart3,
   Settings,
   User,
+  MessageSquare,
   Search,
   Bell,
   Plus,
@@ -19,8 +20,6 @@ import {
   Pencil,
   Trash2,
   Filter,
-  ChevronLeft,
-  ChevronRight,
   LogOut,
 } from "lucide-react";
 
@@ -52,6 +51,13 @@ const [showForm, setShowForm] = useState(false);
 const [editingProduct, setEditingProduct] = useState(null);
 const [activePage, setActivePage] = useState("Dashboard");
 const [showSidebar, setShowSidebar] = useState(false);
+
+// Feedback States
+const [feedbackName, setFeedbackName] = useState("");
+const [feedbackRating, setFeedbackRating] = useState(0);
+const [feedbackMessage, setFeedbackMessage] = useState("");
+const [feedbackStatus, setFeedbackStatus] = useState("");
+const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
 // Notification Panel
 const [showNotifications, setShowNotifications] = useState(false);
 const handlePageChange = (page) => {
@@ -63,16 +69,25 @@ const [selectedCategory, setSelectedCategory] = useState("All");
 const [sortOrder, setSortOrder] = useState("newest");
 const [profileSaving, setProfileSaving] = useState(false);
 const [profile, setProfile] = useState(() => {
-  const savedProfile = localStorage.getItem("katalyvo_profile");
+  try {
+    const savedProfile = localStorage.getItem("katalyvo_profile");
 
-  return savedProfile
-    ? JSON.parse(savedProfile)
-    : {
-        fullName: "",
-        email: "",
-        role: "Administrator",
-        photo: "",
-      };
+    return savedProfile
+      ? JSON.parse(savedProfile)
+      : {
+          fullName: "",
+          email: "",
+          role: "Administrator",
+          photo: "",
+        };
+  } catch {
+    return {
+      fullName: "",
+      email: "",
+      role: "Administrator",
+      photo: "",
+    };
+  }
 });
 
 const [formData, setFormData] = useState({
@@ -110,6 +125,12 @@ const [formData, setFormData] = useState({
           "katalyvo_user",
           JSON.stringify(data.user)
         );
+        setProfile((prev) => ({
+  ...prev,
+  fullName: data.user.fullName || "",
+  email: data.user.email || "",
+  role: data.user.role || "Administrator",
+}));
       } catch (error) {
         localStorage.removeItem("katalyvo_token");
         localStorage.removeItem("katalyvo_user");
@@ -148,6 +169,50 @@ const handleGuestAccess = () => {
   setIsGuest(true);
   setToken(null);
   setCurrentUser(null);
+  setProducts([]);
+
+  setActivePage("Dashboard");
+  setAuthPage("login");
+  setShowSidebar(false);
+  setShowNotifications(false);
+  setShowForm(false);
+  setEditingProduct(null);
+
+  setSearchTerm("");
+  setSelectedCategory("All");
+  setSortOrder("newest");
+
+  setError("");
+  setLoading(false);
+
+  // Send Guest Visit Email Notification
+  fetch("/api/notifications/guest-visit", {
+    method: "POST",
+  }).catch((error) => {
+    console.error("Guest notification request failed:", error);
+  });
+};
+
+// Handle Exit Guest Mode
+const handleExitGuest = () => {
+  setIsGuest(false);
+  setToken(null);
+  setCurrentUser(null);
+  setProducts([]);
+
+  setActivePage("Dashboard");
+  setAuthPage("login");
+  setShowSidebar(false);
+  setShowNotifications(false);
+  setShowForm(false);
+  setEditingProduct(null);
+
+  setSearchTerm("");
+  setSelectedCategory("All");
+  setSortOrder("newest");
+
+  setError("");
+  setLoading(false);
 };
 
   // Handle logout
@@ -297,6 +362,7 @@ const handleCloseForm = () => {
 
 // Add new product to database
 const handleAddNew = () => {
+  if (isGuest || !token) return;
   setEditingProduct(null);
 
   setFormData({
@@ -313,6 +379,7 @@ const handleAddNew = () => {
   setShowForm(true);
 };
   const handleEdit = (product) => {
+    if (isGuest || !token) return;
   setEditingProduct(product);
 
   setFormData({
@@ -327,6 +394,8 @@ const handleAddNew = () => {
   setShowForm(true);
 };
 const handleDelete = async (id) => {
+  if (isGuest || !token) return;
+
   const confirmDelete = window.confirm(
     "Are you sure you want to delete this product?"
   );
@@ -335,11 +404,11 @@ const handleDelete = async (id) => {
 
   try {
     const response = await fetch(`/api/products/${id}`, {
-  method: "DELETE",
-  headers: {
-    Authorization: `Bearer ${token}`,
-  },
-});
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
 
     const result = await response.json();
 
@@ -357,6 +426,7 @@ const handleDelete = async (id) => {
 };
 
 const handleSubmit = async (e) => {
+  if (isGuest || !token) return;
   e.preventDefault();
 
   try {
@@ -371,7 +441,7 @@ const handleSubmit = async (e) => {
        headers: {
   "Content-Type": "application/json",
   Authorization: `Bearer ${token}`,
-},
+ },
         body: JSON.stringify({
           ...formData,
           price: Number(formData.price),
@@ -413,6 +483,58 @@ const handleSubmit = async (e) => {
   } catch (err) {
     setError(err.message);
     
+  }
+};
+
+// Submit Feedback
+const handleFeedbackSubmit = async (e) => {
+  e.preventDefault();
+
+  setFeedbackStatus("");
+
+  if (
+  feedbackName.trim().length < 2 ||
+  feedbackName.trim().length > 50 ||
+  !Number.isInteger(feedbackRating) ||
+  feedbackRating < 1 ||
+  feedbackRating > 5 ||
+  feedbackMessage.trim().length < 5 ||
+  feedbackMessage.trim().length > 1000
+) {
+  setFeedbackStatus("Please check your name, rating, and feedback details.");
+  return;
+}
+
+  try {
+    setFeedbackSubmitting(true);
+
+    const response = await fetch("/api/feedback", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: feedbackName.trim(),
+        rating: feedbackRating,
+        message: feedbackMessage.trim(),
+      }),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Failed to submit feedback");
+    }
+
+    setFeedbackStatus("Thank you! Your feedback has been submitted successfully.");
+    setFeedbackName("");
+    setFeedbackRating(0);
+    setFeedbackMessage("");
+
+  } catch (error) {
+    setFeedbackStatus(error.message || "Unable to submit feedback. Please try again.");
+  } finally {
+    setFeedbackSubmitting(false);
   }
 };
 
@@ -545,6 +667,13 @@ const filteredProducts = products
     <BarChart3 size={20} />
     Reports
   </a>
+  <a
+  className={`menu-item ${activePage === "Feedback" ? "active" : ""}`}
+  onClick={() => handlePageChange("Feedback")}
+>
+  <MessageSquare size={20} />
+  Feedback
+</a>
 </nav>
 
         <div className="sidebar-bottom">
@@ -566,10 +695,7 @@ const filteredProducts = products
     {isGuest ? (
   <button
     className="menu-item"
-    onClick={() => {
-      setIsGuest(false);
-      setAuthPage("login");
-    }}
+    onClick={handleExitGuest}
     style={{
       width: "100%",
       border: "none",
@@ -665,7 +791,11 @@ const filteredProducts = products
     <div className="notification-header">
       <div>
         <h3>Notifications</h3>
-        <p>Inventory alerts and updates</p>
+<p>
+  {isGuest
+    ? "Demo Mode — Sample Inventory Alerts"
+    : "Inventory alerts and updates"}
+</p>
       </div>
 
       <button
@@ -717,7 +847,7 @@ const filteredProducts = products
         {/* Guest Demo Mode Banner */}
         {isGuest && (
           <div className="demo-mode-banner">
-            <strong>DEMO MODE</strong>
+            <strong>DEMO MODE — SAMPLE DATA</strong>
             <span>
               You are exploring KATALYVO with sample data.
               This is not real inventory information.
@@ -971,7 +1101,11 @@ const filteredProducts = products
               <td>₹{product.price.toLocaleString("en-IN")}</td>
               <td>{product.stock}</td>
               <td>
-                {product.stock > 0 ? "In Stock" : "Out of Stock"}
+                {product.stock === 0
+  ? "Out of Stock"
+  : product.stock <= 10
+  ? "Low Stock"
+  : "In Stock"}
               </td>
               <td>
   {!isGuest && (
@@ -1352,6 +1486,83 @@ const filteredProducts = products
           </table>
         </div>
       )}
+    </div>
+  </div>
+)}
+
+{/* Feedback Page */}
+{activePage === "Feedback" && (
+  <div className="feedback-page">
+    <div className="page-header">
+      <div>
+        <h2>Share Your Feedback</h2>
+        <p>We'd love to hear your thoughts and suggestions.</p>
+      </div>
+    </div>
+
+    <div className="feedback-card">
+      <form onSubmit={handleFeedbackSubmit}>
+        <div className="form-group">
+          <label>Your Name</label>
+     <input
+  type="text"
+  placeholder="Enter your name"
+  value={feedbackName}
+  onChange={(e) => setFeedbackName(e.target.value)}
+  minLength={2}
+  maxLength={50}
+  required
+/>
+        </div>
+
+        <div className="form-group">
+          <label>Your Rating</label>
+         <div className="feedback-stars" role="group" aria-label="Your Rating" aria-required="true">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                className={star <= feedbackRating ? "selected" : ""}
+                onClick={() => setFeedbackRating(star)}
+                aria-label={`Rate ${star} out of 5`}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label>Your Feedback</label>
+          <textarea
+            placeholder="Share your experience or suggestions..."
+            value={feedbackMessage}
+            onChange={(e) => setFeedbackMessage(e.target.value)}
+            rows={5}
+            minLength={5}
+            maxLength={1000}
+            required
+          />
+        </div>
+
+        {feedbackStatus && (
+          <p
+            className={`feedback-status ${
+              feedbackStatus.startsWith("Thank you") ? "success" : "error"
+            }`}
+          >
+            {feedbackStatus}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          className="feedback-submit-btn"
+          disabled={feedbackSubmitting}
+        >
+          {feedbackSubmitting ? "Submitting..." : "Submit Feedback"}
+        </button>
+      </form>
     </div>
   </div>
 )}
