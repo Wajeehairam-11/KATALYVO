@@ -1228,6 +1228,31 @@ body,
   transition: 0.2s;
 }
 
+.install-app-button {
+  width: 100%;
+  height: 44px;
+  margin: 18px 0 22px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #B98B78;
+  border-radius: 9px;
+  background: #F8F4F1;
+  color: #593443;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.install-app-button:hover {
+  background: #593443;
+  color: #FFFFFF;
+  border-color: #593443;
+  transform: translateY(-1px);
+}
+
 .auth-submit:hover {
   background: #754657;
 }

@@ -1,11 +1,57 @@
-import { useState } from "react";
-import { LogIn, Mail, Lock } from "lucide-react";
+import { useState, useEffect } from "react";
+import { LogIn, Mail, Lock, Download } from "lucide-react";
 
 function Login({ onLogin, onShowRegister, onGuestAccess }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+
+  useEffect(() => {
+    const checkInstalled = () => {
+      setIsInstalled(
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true
+      );
+    };
+
+    checkInstalled();
+
+    const handleBeforeInstall = (event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+
+    const handleInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("appinstalled", handleInstalled);
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, []);
+
+  const handleInstall = async () => {
+    if (!installPrompt) {
+      alert(
+        "To install KATALYVO, open your browser menu and select Install KATALYVO or Add to Home Screen."
+      );
+      return;
+    }
+
+    installPrompt.prompt();
+
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -42,6 +88,17 @@ function Login({ onLogin, onShowRegister, onGuestAccess }) {
           <h1>KATALYVO</h1>
           <p>Product & Inventory Management</p>
         </div>
+
+        {!isInstalled && (
+          <button
+            type="button"
+            className="install-app-button"
+            onClick={handleInstall}
+          >
+            <Download size={18} />
+            Install KATALYVO
+          </button>
+        )}
 
         <div className="auth-heading">
           <h2>Welcome Back!</h2>
@@ -86,13 +143,14 @@ function Login({ onLogin, onShowRegister, onGuestAccess }) {
           <button type="button" onClick={onShowRegister}>
             Sign Up
           </button>
+
           <button
-  type="button"
-  className="guest-button"
-  onClick={onGuestAccess}
->
-  Continue as Guest
-</button>
+            type="button"
+            className="guest-button"
+            onClick={onGuestAccess}
+          >
+            Continue as Guest
+          </button>
         </p>
       </div>
     </div>
